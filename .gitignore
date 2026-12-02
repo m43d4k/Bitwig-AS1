@@ -1,6 +1,6 @@
 # Build outputs
 /build/
-*.vst3
+*.clap
 
 # Python
 /.venv/
