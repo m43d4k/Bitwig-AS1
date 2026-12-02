@@ -1,11 +1,11 @@
 #include "PluginEditor.h"
 
 #include <charconv>
+#include <utility>
 
 namespace
 {
 constexpr std::array bankLabels { "U1", "U2", "U3", "U4", "U5", "F1", "F2", "F3", "F4", "F5" };
-constexpr std::array delayValues { 0, 5, 10 };
 constexpr int banksPerColumn = as1::bankCount / 2;
 const juce::Colour background { 0xff1a1d22 };
 const juce::Colour surface { 0xff30353e };
@@ -71,14 +71,14 @@ AS1Editor::AS1Editor(AS1Processor& owner) : AudioProcessorEditor(owner), process
     program.onEscapeKey = [this]
     {
         editingProgram = false;
-        refresh();
+        refresh(true);
     };
     addAndMakeVisible(program);
 
     delay.setTitle("Bank Select to Program Change delay");
     delay.setColour(juce::ComboBox::backgroundColourId, surface);
     delay.setColour(juce::ComboBox::textColourId, text);
-    for (const int ms : delayValues)
+    for (const int ms : as1::delayValues)
         delay.addItem(juce::String(ms) + " ms", ms + 1);
     delay.onChange = [this] { edit(as1::Action::delay, delay.getSelectedId() - 1); };
     addAndMakeVisible(delay);
@@ -135,11 +135,21 @@ void AS1Editor::resized()
     delay.setBounds(area.removeFromTop(24));
 }
 
-void AS1Editor::refresh()
+void AS1Editor::refresh(bool forceProgramRefresh)
 {
     const auto state = processor.currentState();
-    for (int bank = 0; bank < as1::bankCount; ++bank)
-        bankButtons[static_cast<std::size_t>(bank)].setToggleState(bank == state.bank, juce::dontSendNotification);
+    const bool stateChanged = displayedState != state;
+    if (!stateChanged && !forceProgramRefresh)
+        return;
+
+    if (stateChanged)
+    {
+        for (int bank = 0; bank < as1::bankCount; ++bank)
+            bankButtons[static_cast<std::size_t>(bank)].setToggleState(bank == state.bank, juce::dontSendNotification);
+
+        delay.setSelectedId(state.delayMs + 1, juce::dontSendNotification);
+        displayedState = state;
+    }
 
     if (!editingProgram)
     {
@@ -147,8 +157,6 @@ void AS1Editor::refresh()
         if (program.getText() != value)
             program.setText(value, false);
     }
-
-    delay.setSelectedId(state.delayMs + 1, juce::dontSendNotification);
 }
 
 void AS1Editor::edit(as1::Action action, int value)
@@ -167,7 +175,6 @@ void AS1Editor::commitProgram()
     const auto* end = value.data() + value.size();
     const auto parsed = std::from_chars(value.data(), end, number);
     if (parsed.ec == std::errc() && parsed.ptr == end)
-        edit(as1::Action::program, number);
-    else
-        refresh();
+        processor.edit(as1::Action::program, number);
+    refresh(true);
 }

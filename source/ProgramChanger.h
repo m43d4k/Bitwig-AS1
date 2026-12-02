@@ -11,6 +11,7 @@ namespace as1
 {
 inline constexpr int bankCount = 10;
 inline constexpr int programCount = 99;
+inline constexpr std::array delayValues { 0, 5, 10 };
 
 struct State
 {
@@ -21,7 +22,7 @@ struct State
 };
 
 enum class Action { bank, program, increase, decrease, delay };
-enum class Send { selection, delay };
+enum class Send { selection, delay, restore };
 
 struct Command
 {
@@ -57,16 +58,29 @@ public:
         if (blockSamples <= 0)
             return;
 
-        for (const auto& [send, state] : commands)
+        const auto lastSelection = std::find_if(commands.rbegin(), commands.rend(), [](const Command& command)
         {
-            switch (send)
+            return command.send == Send::selection;
+        });
+
+        for (const auto& command : commands)
+        {
+            switch (command.send)
             {
                 case Send::selection:
-                    select(state, emit);
+                    if (&command != &*lastSelection)
+                    {
+                        // Superseded UI selections still cancel a previously scheduled program.
+                        reset();
+                        break;
+                    }
+                    [[fallthrough]];
+                case Send::restore:
+                    select(command.state, emit);
                     break;
                 case Send::delay:
                     if (pending)
-                        scheduleProgram(pending->program, state.delayMs, emit);
+                        scheduleProgram(pending->program, command.state.delayMs, emit);
                     break;
             }
         }

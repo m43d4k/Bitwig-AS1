@@ -89,6 +89,39 @@ void programSelection()
     }
 }
 
+void combinedSelection()
+{
+    for (const int delay : { 0, 5, 10 })
+    {
+        Fixture fixture;
+        State state { 0, 98, delay };
+        const auto first = apply(state, Action::increase);
+        const auto second = apply(state, Action::increase);
+        const auto last = apply(state, Action::increase);
+        check(fixture.process(512, { first, second, last }) == std::vector<Output> {
+            { cc(32, 1), 0 }, { pc(1), delay * 48 }
+        }, "same-block UI selections send only the final Bank and Program");
+    }
+
+    Fixture fixture;
+    State state { 0, 98, 5 };
+    fixture.process(128, { apply(state, Action::increase) });
+    const auto first = apply(state, Action::increase);
+    const auto noDelay = apply(state, Action::delay, 0);
+    const auto last = apply(state, Action::increase);
+    check(fixture.process(128, { first, noDelay, last }) == std::vector<Output> {
+        { cc(32, 1), 0 }, { pc(1), 0 }
+    }, "an earlier UI selection cancels any old pending program before Delay is changed");
+
+    const auto delayed = apply(state, Action::delay, 5);
+    const auto intermediate = apply(state, Action::increase);
+    const auto final = apply(state, Action::increase);
+    const auto longerDelay = apply(state, Action::delay, 10);
+    check(fixture.process(512, { delayed, intermediate, final, longerDelay }) == std::vector<Output> {
+        { cc(32, 1), 0 }, { pc(3), 480 }
+    }, "a Delay change after the last selection reschedules its pending Program Change");
+}
+
 void delayedOutput()
 {
     Fixture fixture;
@@ -137,20 +170,28 @@ void savedState()
 
     Fixture fixture;
     fixture.process(128, { { Send::selection, { 0, 99, 5 } } });
-    check(fixture.process(512, { { Send::selection, *restored } }) == std::vector<Output> {
+    check(fixture.process(512, { { Send::restore, *restored } }) == std::vector<Output> {
         { cc(32, 5), 0 }, { pc(43), 480 }
     }, "restore replaces pending PC and sends only Bank Select and Program Change");
     check(fixture.process(512).empty(), "restore does not repeat on later blocks");
 
-    check(fixture.process(128, { { Send::selection, { 1, 43, 0 } } }) == std::vector<Output> {
+    check(fixture.process(128, { { Send::restore, { 1, 43, 0 } } }) == std::vector<Output> {
         { cc(32, 1), 0 }, { pc(42), 0 }
     }, "0 ms restore sends Bank Select before Program Change in the same block");
+
+    State edited { 1, 43, 0 };
+    const auto first = apply(edited, Action::increase);
+    const auto last = apply(edited, Action::increase);
+    check(fixture.process(128, { { Send::restore, { 1, 43, 0 } }, first, last }) == std::vector<Output> {
+        { cc(32, 1), 0 }, { pc(42), 0 }, { cc(32, 1), 0 }, { pc(44), 0 }
+    }, "state restoration is separate from same-block UI selection");
 }
 } // namespace
 
 int main()
 {
     programSelection();
+    combinedSelection();
     delayedOutput();
     savedState();
 }

@@ -2,6 +2,8 @@
 
 #include "PluginProcessor.h"
 
+#include <optional>
+
 class AS1Editor final : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -12,7 +14,7 @@ public:
 
 private:
     void timerCallback() override { refresh(); }
-    void refresh();
+    void refresh(bool forceProgramRefresh = false);
     void edit(as1::Action action, int value = 0);
     void commitProgram();
 
@@ -22,5 +24,6 @@ private:
     juce::TextButton decrease { "-" }, increase { "+" };
     juce::TextEditor program;
     juce::ComboBox delay;
+    std::optional<as1::State> displayedState;
     bool editingProgram = false;
 };

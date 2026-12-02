@@ -9,7 +9,7 @@ constexpr unsigned char stateVersion = 2;
 
 bool validDelay(int value)
 {
-    return value == 0 || value == 5 || value == 10;
+    return std::find(delayValues.begin(), delayValues.end(), value) != delayValues.end();
 }
 } // namespace
 

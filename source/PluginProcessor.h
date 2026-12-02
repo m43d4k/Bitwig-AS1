@@ -27,6 +27,7 @@ public:
 
     void prepareToPlay(double sampleRate, int) override;
     void releaseResources() override;
+    void reset() override;
     using AudioProcessor::processBlock;
     void processBlock(juce::AudioBuffer<float>& audio, juce::MidiBuffer& midi) override;
 

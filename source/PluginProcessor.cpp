@@ -14,6 +14,11 @@ void AS1Processor::prepareToPlay(double sampleRate, int)
 
 void AS1Processor::releaseResources()
 {
+    reset();
+}
+
+void AS1Processor::reset()
+{
     output.reset();
 }
 
@@ -78,7 +83,7 @@ void AS1Processor::setStateInformation(const void* data, int size)
 
     const std::scoped_lock lock(stateMutex);
     pendingCommands.clear();
-    pendingCommands.push_back({ as1::Send::selection, *restored });
+    pendingCommands.push_back({ as1::Send::restore, *restored });
     state = *restored;
 }
 
